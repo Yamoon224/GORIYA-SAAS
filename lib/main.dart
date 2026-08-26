@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:webview_windows/webview_windows.dart';
 
-const String kAppUrl = 'https://goriya-entreprise.vercel.app/auth/signin';
+const String kAppUrl = 'https://entreprise.goriya.net/auth/signin';
 
 void main() {
   runApp(const GoriyaSaasApp());
