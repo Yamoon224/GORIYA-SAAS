@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:webview_windows/webview_windows.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 const String kAppUrl = 'https://entreprise.goriya.net/auth/signin';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const GoriyaSaasApp());
 }
 
@@ -29,40 +30,62 @@ class WebViewScreen extends StatefulWidget {
 }
 
 class _WebViewScreenState extends State<WebViewScreen> {
-  final WebviewController _controller = WebviewController();
+  InAppWebViewController? _controller;
+  bool _loading = true;
   String? _error;
 
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    try {
-      await _controller.initialize();
-      await _controller.loadUrl(kAppUrl);
-      if (mounted) setState(() {});
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+  Future<void> _reload() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    if (_controller != null) {
+      await _controller!.loadUrl(urlRequest: URLRequest(url: WebUri(kAppUrl)));
     }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: _error != null
-            ? Center(child: Text('Erreur de chargement du webview :\n$_error'))
-            : _controller.value.isInitialized
-                ? Webview(_controller)
-                : const Center(child: CircularProgressIndicator()),
+        child: Stack(
+          children: [
+            InAppWebView(
+              initialUrlRequest: URLRequest(url: WebUri(kAppUrl)),
+              initialSettings: InAppWebViewSettings(
+                transparentBackground: true,
+                isInspectable: false,
+                javaScriptCanOpenWindowsAutomatically: true,
+                supportMultipleWindows: false,
+              ),
+              onWebViewCreated: (controller) => _controller = controller,
+              onLoadStop: (controller, url) {
+                if (mounted) setState(() => _loading = false);
+              },
+              onReceivedError: (controller, request, error) {
+                if (mounted && request.isForMainFrame == true) {
+                  setState(() {
+                    _loading = false;
+                    _error = error.description;
+                  });
+                }
+              },
+            ),
+            if (_error != null)
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Erreur de chargement du webview :\n$_error', textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton(onPressed: _reload, child: const Text('Réessayer')),
+                  ],
+                ),
+              )
+            else if (_loading)
+              const Center(child: CircularProgressIndicator()),
+          ],
+        ),
       ),
     );
   }
