@@ -1,10 +1,28 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 const String kAppUrl = 'https://entreprise.goriya.net/auth/signin';
 
-void main() {
+WebViewEnvironment? webViewEnvironment;
+String? webViewStartupError;
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows) {
+    // Par défaut, WebView2 écrit son cache à côté de l'exécutable, ce qui est
+    // interdit dans Program Files : on le place dans le profil de l'utilisateur.
+    try {
+      webViewEnvironment = await WebViewEnvironment.create(
+        settings: WebViewEnvironmentSettings(
+          userDataFolder: '${Platform.environment['LOCALAPPDATA']}\\Goriya SaaS\\WebView2',
+        ),
+      );
+    } catch (e) {
+      webViewStartupError = e.toString();
+    }
+  }
   runApp(const GoriyaSaasApp());
 }
 
@@ -32,7 +50,7 @@ class WebViewScreen extends StatefulWidget {
 class _WebViewScreenState extends State<WebViewScreen> {
   InAppWebViewController? _controller;
   bool _loading = true;
-  String? _error;
+  String? _error = webViewStartupError;
 
   Future<void> _reload() async {
     setState(() {
@@ -51,6 +69,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
         child: Stack(
           children: [
             InAppWebView(
+              webViewEnvironment: webViewEnvironment,
               initialUrlRequest: URLRequest(url: WebUri(kAppUrl)),
               initialSettings: InAppWebViewSettings(
                 transparentBackground: true,
